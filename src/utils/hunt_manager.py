@@ -1,152 +1,107 @@
 """
 Hunt Manager
 
-Manages scavenger hunt challenges, progress, and scoring.
+Domain rules for challenge verification, completion and scoring.
 """
 
-from typing import List, Dict, Optional
+import time
+from typing import Callable, List, Optional, Set
+
+from src.models import Challenge, Hunt, Location, Photo, Progress
+from src.result import Result
+from src.utils.geo import distance_meters
 from src.utils.logger import logger
+from src.utils.repository import LocalRepository
 
 
 class HuntManager:
-    """Manages scavenger hunt state and logic."""
-    
-    PROXIMITY_THRESHOLD = 50  # meters
-    
-    def __init__(self):
-        """Initialize the hunt manager."""
-        self.challenges = []
-        self.completed_challenges = []
-        self.current_score = 0
-    
-    def add_challenge(self, challenge_id: str, name: str, description: str,
-                     latitude: float, longitude: float, points: int = 10):
+    """Manages the state of one hunt. Completions are persisted in the repository."""
+
+    def __init__(
+        self,
+        hunt: Hunt,
+        repository: LocalRepository,
+        default_radius: float = 50,
+        max_accuracy: float = 50,
+        max_fix_age: float = 60,
+        clock: Callable[[], float] = time.time,
+    ):
         """
-        Add a challenge to the hunt.
-        
         Args:
-            challenge_id: Unique challenge identifier
-            name: Challenge name
-            description: Challenge description
-            latitude: Challenge location latitude
-            longitude: Challenge location longitude
-            points: Points awarded for completion
+            hunt: Hunt definition
+            repository: Persistence for completions
+            default_radius: Radius in metres for challenges without their own
+            max_accuracy: Worst GPS accuracy in metres accepted for a completion
+            max_fix_age: Oldest location fix in seconds accepted for a completion
+            clock: Source of the current time
         """
-        challenge = {
-            "id": challenge_id,
-            "name": name,
-            "description": description,
-            "latitude": latitude,
-            "longitude": longitude,
-            "points": points,
-            "completed": False
-        }
-        self.challenges.append(challenge)
-    
-    def get_challenges(self) -> List[Dict]:
+        self.hunt = hunt
+        self.repository = repository
+        self.default_radius = default_radius
+        self.max_accuracy = max_accuracy
+        self.max_fix_age = max_fix_age
+        self.clock = clock
+
+    def get_challenge(self, challenge_id: str) -> Optional[Challenge]:
+        return next((c for c in self.hunt.challenges if c.id == challenge_id), None)
+
+    def completed_ids(self) -> Set[str]:
+        return self.repository.completed_ids(self.hunt.id)
+
+    def incomplete_challenges(self) -> List[Challenge]:
+        completed = self.completed_ids()
+        return [c for c in self.hunt.challenges if c.id not in completed]
+
+    def radius_for(self, challenge: Challenge) -> float:
+        return challenge.radius if challenge.radius is not None else self.default_radius
+
+    def distance_to(self, challenge: Challenge, location: Location) -> float:
+        return distance_meters(
+            location.latitude, location.longitude, challenge.latitude, challenge.longitude
+        )
+
+    def verify(self, challenge_id: str, location: Optional[Location]) -> Result[Challenge]:
+        """Check whether the challenge may be completed from the given location."""
+        challenge = self.get_challenge(challenge_id)
+        if challenge is None:
+            return Result.failure("Unknown challenge")
+        if challenge_id in self.completed_ids():
+            return Result.failure("Challenge is already completed")
+        if location is None:
+            return Result.failure("Waiting for your location")
+        if self.clock() - location.timestamp > self.max_fix_age:
+            return Result.failure("Your location is outdated, wait for a new GPS fix")
+        if location.accuracy is not None and location.accuracy > self.max_accuracy:
+            return Result.failure(
+                f"GPS is too imprecise (±{location.accuracy:.0f} m), move into the open"
+            )
+        distance = self.distance_to(challenge, location)
+        if distance > self.radius_for(challenge):
+            return Result.failure(f"You are {distance:.0f} m away from {challenge.name}")
+        return Result.success(challenge)
+
+    def complete_with_photo(self, photo: Photo) -> Result[Challenge]:
         """
-        Get all challenges.
-        
-        Returns:
-            List of challenge dictionaries
+        Complete the photo's challenge. Call verify() first.
+
+        The completion, the photo metadata and the upload task are saved together.
         """
-        return self.challenges
-    
-    def get_incomplete_challenges(self) -> List[Dict]:
-        """
-        Get all incomplete challenges.
-        
-        Returns:
-            List of incomplete challenge dictionaries
-        """
-        return [c for c in self.challenges if not c["completed"]]
-    
-    def check_proximity(self, challenge_id: str, user_latitude: float,
-                       user_longitude: float) -> bool:
-        """
-        Check if user is close enough to a challenge location.
-        
-        Args:
-            challenge_id: ID of the challenge to check
-            user_latitude: User's current latitude
-            user_longitude: User's current longitude
-            
-        Returns:
-            True if user is within proximity threshold, False otherwise
-        """
-        challenge = self._get_challenge_by_id(challenge_id)
-        if not challenge:
-            return False
-        
-        # PLACEHOLDER: Simple distance calculation
-        # TODO: Replace with geopy.distance.geodesic() for accurate geodesic distances
-        # Current implementation uses Euclidean approximation which is inaccurate
-        # at higher latitudes (like Hannover at 52.3759°N)
-        lat_diff = abs(user_latitude - challenge["latitude"])
-        lon_diff = abs(user_longitude - challenge["longitude"])
-        distance = ((lat_diff ** 2 + lon_diff ** 2) ** 0.5) * 111000  # meters
-        
-        return distance <= self.PROXIMITY_THRESHOLD
-    
-    def complete_challenge(self, challenge_id: str) -> bool:
-        """
-        Mark a challenge as completed and award points.
-        
-        Args:
-            challenge_id: ID of the challenge to complete
-            
-        Returns:
-            True if challenge was completed successfully, False otherwise
-        """
-        challenge = self._get_challenge_by_id(challenge_id)
-        if not challenge or challenge["completed"]:
-            return False
-        
-        challenge["completed"] = True
-        self.completed_challenges.append(challenge_id)
-        self.current_score += challenge["points"]
-        
-        logger.info(f"Challenge completed: {challenge['name']} (+{challenge['points']} points)")
-        return True
-    
-    def get_progress(self) -> Dict:
-        """
-        Get current hunt progress.
-        
-        Returns:
-            Dictionary with progress information
-        """
-        total = len(self.challenges)
-        completed = len(self.completed_challenges)
-        
-        return {
-            "total_challenges": total,
-            "completed_challenges": completed,
-            "remaining_challenges": total - completed,
-            "completion_percentage": (completed / total * 100) if total > 0 else 0,
-            "current_score": self.current_score
-        }
-    
+        challenge = self.get_challenge(photo.challenge_id)
+        if challenge is None or photo.hunt_id != self.hunt.id:
+            return Result.failure("Unknown challenge")
+        if not self.repository.add_completion_photo(photo):
+            return Result.failure("Challenge is already completed")
+        logger.info(f"Challenge completed: {challenge.name} (+{challenge.points} points)")
+        return Result.success(challenge)
+
+    def progress(self) -> Progress:
+        completed = self.completed_ids()
+        done = [c for c in self.hunt.challenges if c.id in completed]
+        return Progress(
+            total_challenges=len(self.hunt.challenges),
+            completed_challenges=len(done),
+            current_score=sum(c.points for c in done),
+        )
+
     def is_hunt_complete(self) -> bool:
-        """
-        Check if all challenges are completed.
-        
-        Returns:
-            True if all challenges completed, False otherwise
-        """
-        return len(self.completed_challenges) == len(self.challenges)
-    
-    def _get_challenge_by_id(self, challenge_id: str) -> Optional[Dict]:
-        """
-        Get a challenge by its ID.
-        
-        Args:
-            challenge_id: ID of the challenge
-            
-        Returns:
-            Challenge dictionary or None if not found
-        """
-        for challenge in self.challenges:
-            if challenge["id"] == challenge_id:
-                return challenge
-        return None
+        return not self.incomplete_challenges()

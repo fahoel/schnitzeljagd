@@ -1,122 +1,77 @@
 """
 Photo Storage
 
-Manages local storage and uploading of photos.
+Turns raw camera captures into compressed photos with thumbnails.
 """
 
 import os
-from typing import List, Optional, Dict
-from datetime import datetime
+from typing import Tuple
+
+from PIL import Image, ImageOps
+
+from src.result import Result
 from src.utils.logger import logger
+
+MAX_DIMENSION = 1600  # pixels
 
 
 class PhotoStorage:
-    """Handles photo storage, metadata, and upload queue."""
-    
-    def __init__(self, storage_dir: str = "photos"):
-        """
-        Initialize photo storage.
-        
-        Args:
-            storage_dir: Directory to store photos
-        """
+    """Manages the photo files. Metadata lives in the LocalRepository."""
+
+    def __init__(
+        self, storage_dir: str, quality: int = 85, thumbnail_size: Tuple[int, int] = (200, 200)
+    ):
         self.storage_dir = storage_dir
-        self.upload_queue = []
-        self.photos = []
-        
-        # Create storage directory if it doesn't exist
+        self.quality = quality
+        self.thumbnail_size = thumbnail_size
         os.makedirs(storage_dir, exist_ok=True)
-    
-    def save_photo(self, photo_path: str, latitude: Optional[float] = None,
-                   longitude: Optional[float] = None, 
-                   challenge_id: Optional[str] = None) -> Dict:
+
+    def path(self, filename: str) -> str:
+        return os.path.join(self.storage_dir, filename)
+
+    def capture_path(self, photo_id: str) -> str:
+        """Where the camera should write the raw picture."""
+        return self.path(f"{photo_id}_capture.jpg")
+
+    def process_capture(self, photo_id: str) -> Result[Tuple[str, str]]:
         """
-        Save a photo with metadata.
-        
-        Args:
-            photo_path: Path to the photo file
-            latitude: Optional latitude where photo was taken
-            longitude: Optional longitude where photo was taken
-            challenge_id: Optional ID of associated challenge
-            
+        Compress the raw capture, create a thumbnail and delete the raw file.
+
         Returns:
-            Dictionary with photo metadata
+            (photo file name, thumbnail file name)
         """
-        timestamp = datetime.now().isoformat()
-        
-        photo_metadata = {
-            "path": photo_path,
-            "timestamp": timestamp,
-            "latitude": latitude,
-            "longitude": longitude,
-            "challenge_id": challenge_id,
-            "uploaded": False
-        }
-        
-        self.photos.append(photo_metadata)
-        self.upload_queue.append(photo_metadata)
-        
-        logger.info(f"Photo saved: {photo_path}")
-        return photo_metadata
-    
-    def get_all_photos(self) -> List[Dict]:
-        """
-        Get all stored photos.
-        
-        Returns:
-            List of photo metadata dictionaries
-        """
-        return self.photos
-    
-    def get_upload_queue(self) -> List[Dict]:
-        """
-        Get photos pending upload.
-        
-        Returns:
-            List of photo metadata dictionaries pending upload
-        """
-        return [p for p in self.upload_queue if not p["uploaded"]]
-    
-    def mark_as_uploaded(self, photo_path: str):
-        """
-        Mark a photo as successfully uploaded.
-        
-        Args:
-            photo_path: Path to the uploaded photo
-        """
-        for photo in self.photos:
-            if photo["path"] == photo_path:
-                photo["uploaded"] = True
-                logger.info(f"Photo marked as uploaded: {photo_path}")
-                break
-    
-    def compress_photo(self, photo_path: str, quality: int = 85) -> str:
-        """
-        Compress a photo for upload.
-        
-        Args:
-            photo_path: Path to the photo to compress
-            quality: JPEG quality (1-100)
-            
-        Returns:
-            Path to the compressed photo
-        """
-        # TODO: Implement using Pillow
-        logger.debug(f"Compressing photo: {photo_path} (quality: {quality})")
-        return photo_path  # Placeholder
-    
-    def generate_thumbnail(self, photo_path: str, size: tuple = (200, 200)) -> str:
-        """
-        Generate a thumbnail for a photo.
-        
-        Args:
-            photo_path: Path to the photo
-            size: Thumbnail size as (width, height)
-            
-        Returns:
-            Path to the thumbnail
-        """
-        # TODO: Implement using Pillow
-        thumbnail_path = photo_path.replace(".jpg", "_thumb.jpg")
-        logger.debug(f"Generating thumbnail: {thumbnail_path}")
-        return thumbnail_path
+        raw = self.capture_path(photo_id)
+        filename = f"{photo_id}.jpg"
+        thumbnail = f"{photo_id}_thumb.jpg"
+        try:
+            self.compress_photo(raw, self.path(filename), self.quality)
+            self.generate_thumbnail(self.path(filename), self.path(thumbnail), self.thumbnail_size)
+        except (OSError, ValueError, Image.DecompressionBombError) as error:
+            logger.error(f"Processing photo failed: {error}")
+            self.delete(filename, thumbnail)
+            return Result.failure("The photo could not be processed")
+        finally:
+            self.delete(os.path.basename(raw))
+        return Result.success((filename, thumbnail))
+
+    def compress_photo(self, source: str, destination: str, quality: int = 85) -> None:
+        """Write an upright, downscaled JPEG without EXIF data."""
+        self._resize(source, destination, (MAX_DIMENSION, MAX_DIMENSION), quality)
+
+    def generate_thumbnail(self, source: str, destination: str, size=(200, 200)) -> None:
+        self._resize(source, destination, size, self.quality)
+
+    def delete(self, *filenames: str) -> None:
+        for filename in filenames:
+            try:
+                os.remove(self.path(filename))
+            except FileNotFoundError:
+                pass
+
+    @staticmethod
+    def _resize(source: str, destination: str, size: Tuple[int, int], quality: int) -> None:
+        # only the formats cameras deliver, to keep other Pillow parsers out of reach
+        with Image.open(source, formats=("JPEG", "PNG")) as image:
+            upright = ImageOps.exif_transpose(image).convert("RGB")
+            upright.thumbnail(size)
+            upright.save(destination, "JPEG", quality=quality)

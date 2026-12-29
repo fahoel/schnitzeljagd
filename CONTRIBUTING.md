@@ -24,7 +24,7 @@ git checkout -b feature/your-feature-name
 
 ### Prerequisites
 
-- Python 3.8 or higher
+- Python 3.10 to 3.13
 - Virtual environment tool (venv or virtualenv)
 - Git
 
@@ -36,14 +36,9 @@ python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
-2. Install dependencies:
+2. Install dependencies (includes pytest, black and flake8):
 ```bash
 pip install -r requirements.txt
-```
-
-3. Install development dependencies:
-```bash
-pip install pytest pytest-cov black flake8
 ```
 
 ## Coding Standards
@@ -62,17 +57,17 @@ We follow PEP 8 with some modifications:
 We use Black for automatic code formatting:
 
 ```bash
-black src/
+black .
 ```
 
 Before committing, always run Black on your code.
 
 ### Linting
 
-We use Flake8 for linting:
+We use Flake8 for linting (configured in `.flake8`):
 
 ```bash
-flake8 src/ --max-line-length=100
+flake8
 ```
 
 Fix any linting errors before submitting a pull request.
@@ -81,24 +76,17 @@ Fix any linting errors before submitting a pull request.
 
 ```
 src/
-├── main.py              # Application entry point
-├── ui/                  # UI components
-│   ├── __init__.py
-│   ├── screens/         # Screen definitions
-│   └── widgets/         # Custom widgets
-├── map/                 # Map and location functionality
-│   ├── __init__.py
-│   ├── manager.py       # Map manager
-│   └── location_service.py
-├── camera/              # Photo capture and upload
-│   ├── __init__.py
-│   ├── manager.py       # Camera manager
-│   └── photo_storage.py
-└── utils/               # Utility functions
-    ├── __init__.py
-    ├── hunt_manager.py
-    └── api_client.py
+├── main.py              # Kivy application
+├── bootstrap.py         # Wires services and providers
+├── models.py            # Typed domain models
+├── services/            # Application layer
+├── ui/screens.py        # Screens
+├── map/                 # GPS provider, location service, map manager
+├── camera/              # Camera providers and photo files
+└── utils/               # Hunt rules, geodesy, repository, API client, config
 ```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the rules between these layers.
 
 ## Writing Tests
 
@@ -199,8 +187,8 @@ pytest tests/
 
 4. **Check Code Quality**:
 ```bash
-black src/
-flake8 src/ --max-line-length=100
+black .
+flake8
 ```
 
 5. **Update NEXT_STEPS.md**: Mark completed items if applicable

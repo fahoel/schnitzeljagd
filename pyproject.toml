@@ -1,0 +1,14 @@
+[project]
+name = "schnitzeljagd"
+version = "0.1.0"
+description = "Location-based scavenger hunt app for Hannover"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10,<3.14"
+
+[tool.black]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
