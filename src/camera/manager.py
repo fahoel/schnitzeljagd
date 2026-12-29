@@ -1,73 +1,53 @@
 """
 Camera Manager
 
-Handles photo capture functionality.
+Captures photos through an injectable provider and stores them.
 """
 
-from typing import Optional
-from datetime import datetime
+import os
+from typing import Callable, Tuple
+
+from src.camera.photo_storage import PhotoStorage
+from src.result import Result
 from src.utils.logger import logger
 
 
 class CameraManager:
     """Manages camera access and photo capture."""
-    
-    def __init__(self):
-        """Initialize the camera manager."""
-        self.is_available = False
-        self.last_photo_path = None
-    
-    def request_permissions(self) -> bool:
-        """
-        Request camera permissions from the user.
-        
-        Returns:
-            True if permissions granted, False otherwise
-        """
-        # Placeholder - actual implementation will use Plyer
-        # TODO: Implement using plyer.camera
-        logger.info("Camera permissions requested")
-        return True
-    
+
+    def __init__(self, provider, photo_storage: PhotoStorage):
+        self.provider = provider
+        self.photo_storage = photo_storage
+
     def check_availability(self) -> bool:
+        return self.provider.is_available()
+
+    def capture_photo(
+        self, photo_id: str, on_result: Callable[[Result[Tuple[str, str]]], None]
+    ) -> None:
         """
-        Check if camera is available.
-        
-        Returns:
-            True if camera is available, False otherwise
-        """
-        # TODO: Implement using plyer.camera
-        self.is_available = True  # Placeholder
-        return self.is_available
-    
-    def capture_photo(self, save_path: Optional[str] = None) -> Optional[str]:
-        """
-        Capture a photo using the device camera.
-        
+        Take a picture and process it.
+
         Args:
-            save_path: Optional path to save the photo
-            
-        Returns:
-            Path to the captured photo, or None if capture failed
+            photo_id: Id used to name the files
+            on_result: Receives (photo file name, thumbnail file name) or an error
         """
-        if not self.is_available:
-            logger.warning("Camera not available")
-            return None
-        
-        # TODO: Implement using plyer.camera
-        # For now, return a placeholder path
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        photo_path = save_path or f"photo_{timestamp}.jpg"
-        self.last_photo_path = photo_path
-        
-        logger.info(f"Photo captured: {photo_path}")
-        return photo_path
-    
-    def get_last_photo(self) -> Optional[str]:
-        """
-        Get the path to the last captured photo.
-        
-        Returns:
-            Path to the last photo, or None if no photo has been captured
-        """
-        return self.last_photo_path
+        if not self.check_availability():
+            on_result(Result.failure("Camera is not available on this device"))
+            return
+        path = self.photo_storage.capture_path(photo_id)
+
+        def on_done(error):
+            if error is None and not (os.path.isfile(path) and os.path.getsize(path)):
+                error = "No photo was taken"
+            if error:
+                self.photo_storage.delete(os.path.basename(path))
+                on_result(Result.failure(error))
+            else:
+                on_result(self.photo_storage.process_capture(photo_id))
+
+        try:
+            self.provider.capture(path, on_done)
+        except Exception as error:  # platform APIs raise arbitrary exceptions
+            logger.error(f"Camera failed: {error}")
+            on_result(Result.failure("The camera could not be opened"))

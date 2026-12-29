@@ -9,55 +9,55 @@ This document outlines the recommended next steps for implementing the scavenger
 - [x] Define architecture and technical stack
 - [x] Set up Python project structure
 
-## Phase 2: Core Application Setup 🔨
+## Phase 2: Core Application Setup ✅
 
 ### 2.1 Application Foundation
-- [ ] Implement main application entry point (`src/main.py`)
-- [ ] Create basic Kivy app class with navigation
-- [ ] Set up screen manager for navigation between views
-- [ ] Create base screen classes
+- [x] Implement main application entry point (`src/main.py`)
+- [x] Create basic Kivy app class with navigation
+- [x] Set up screen manager for navigation between views
+- [x] Create base screen classes
 
 **Estimated Time**: 1-2 days
 
 ### 2.2 Configuration Management
-- [ ] Create configuration module (`src/utils/config.py`)
-- [ ] Implement `.env` file loading
-- [ ] Set up default configuration values
-- [ ] Add configuration for Hannover location (lat: 52.3759, lon: 9.7320)
+- [x] Create configuration module (`src/utils/config.py`)
+- [x] Implement `.env` file loading
+- [x] Set up default configuration values
+- [x] Add configuration for Hannover location (lat: 52.3759, lon: 9.7320)
 
 **Estimated Time**: 2-3 hours
 
 ## Phase 3: Map Integration 🗺️
 
 ### 3.1 Basic Map Display
-- [ ] Implement MapManager class (`src/map/manager.py`)
-- [ ] Integrate Folium for map rendering
-- [ ] Display Hannover map centered on city center
-- [ ] Add zoom controls
-- [ ] Test map display on desktop
+- [x] Implement MapManager class (`src/map/manager.py`)
+- [x] Integrate a map widget (kivy-garden.mapview instead of Folium, which Kivy cannot display)
+- [x] Display Hannover map centered on city center
+- [ ] Add zoom controls (pinch and scroll zoom work)
+- [x] Test map display on desktop
 
 **Key Details**:
 - Default location: Hannover (52.3759°N, 9.7320°E)
-- Default zoom level: 13
+- Default zoom level: 14
 - Use OpenStreetMap tiles
 
 **Estimated Time**: 2-3 days
 
 ### 3.2 Location Services
-- [ ] Implement LocationService class (`src/map/location_service.py`)
-- [ ] Set up Plyer GPS integration
-- [ ] Request and handle location permissions
-- [ ] Display user's current location on map
-- [ ] Add location update callbacks
+- [x] Implement LocationService class (`src/map/location_service.py`)
+- [x] Set up Plyer GPS integration (needs a device test)
+- [x] Request and handle location permissions
+- [x] Display user's current location on map
+- [x] Add location update callbacks
 
 **Estimated Time**: 2-3 days
 
 ### 3.3 Map Markers and Waypoints
-- [ ] Create marker system for scavenger hunt locations
-- [ ] Add sample waypoints in Hannover (Marktkirche, Neues Rathaus, etc.)
-- [ ] Implement marker click events
-- [ ] Show marker details (name, description, challenge)
-- [ ] Calculate and display distance to markers
+- [x] Create marker system for scavenger hunt locations
+- [x] Add sample waypoints in Hannover (Marktkirche, Neues Rathaus, etc.)
+- [x] Implement marker click events
+- [ ] Show marker details (name shown; description and challenge are on the Camera tab)
+- [x] Calculate and display distance to markers
 
 **Suggested Locations**:
 1. Marktkirche (Market Church)
@@ -72,28 +72,28 @@ This document outlines the recommended next steps for implementing the scavenger
 ## Phase 4: Camera and Photo Upload 📸
 
 ### 4.1 Camera Integration
-- [ ] Implement CameraManager class (`src/camera/manager.py`)
-- [ ] Set up Plyer camera integration
-- [ ] Request and handle camera permissions
-- [ ] Create camera capture screen
-- [ ] Test photo capture functionality
+- [x] Implement CameraManager class (`src/camera/manager.py`)
+- [x] Set up camera integration (MediaStore on Android, Plyer elsewhere; needs a device test)
+- [x] Handle camera permissions (none needed for the system camera app)
+- [x] Create camera capture screen
+- [ ] Test photo capture functionality on a device
 
 **Estimated Time**: 2-3 days
 
 ### 4.2 Photo Storage
-- [ ] Implement PhotoStorage class (`src/camera/photo_storage.py`)
-- [ ] Set up local photo storage directory
-- [ ] Save captured photos with metadata (location, timestamp)
-- [ ] Generate photo thumbnails for gallery view
-- [ ] Implement photo compression for upload optimization
+- [x] Implement PhotoStorage class (`src/camera/photo_storage.py`)
+- [x] Set up local photo storage directory
+- [x] Save captured photos with metadata (location, timestamp)
+- [x] Generate photo thumbnails for gallery view
+- [x] Implement photo compression for upload optimization
 
 **Estimated Time**: 2-3 days
 
 ### 4.3 Photo Upload System
-- [ ] Create upload queue system
-- [ ] Implement background photo upload
-- [ ] Add upload progress indicators
-- [ ] Handle upload failures with retry logic
+- [x] Create upload queue system
+- [x] Implement background photo upload
+- [ ] Add upload progress indicators (status per photo only)
+- [x] Handle upload failures with retry logic
 - [ ] Add WiFi-only upload option
 
 **Estimated Time**: 3-4 days
@@ -101,31 +101,31 @@ This document outlines the recommended next steps for implementing the scavenger
 ## Phase 5: Scavenger Hunt Logic 🎯
 
 ### 5.1 Hunt Manager
-- [ ] Implement HuntManager class (`src/utils/hunt_manager.py`)
-- [ ] Create hunt data model (challenges, locations, rules)
-- [ ] Implement challenge tracking system
-- [ ] Add challenge validation logic
-- [ ] Create scoring system
+- [x] Implement HuntManager class (`src/utils/hunt_manager.py`)
+- [x] Create hunt data model (challenges, locations, rules)
+- [x] Implement challenge tracking system
+- [x] Add challenge validation logic
+- [x] Create scoring system
 
 **Estimated Time**: 3-4 days
 
 ### 5.2 Location-Based Challenges
-- [ ] Implement proximity detection (user near marker)
+- [x] Implement proximity detection (user near marker)
 - [ ] Add challenge activation when user reaches location
-- [ ] Verify photo was taken at correct location
-- [ ] Mark challenges as complete
-- [ ] Calculate and award points
+- [x] Verify photo was taken at correct location
+- [x] Mark challenges as complete
+- [x] Calculate and award points
 
-**Proximity Threshold**: 50 meters
+**Proximity Threshold**: 50 meters by default, larger for big landmarks
 
 **Estimated Time**: 2-3 days
 
 ### 5.3 Progress Tracking
-- [ ] Create progress display UI
-- [ ] Show completed vs. remaining challenges
-- [ ] Display current score
-- [ ] Add progress persistence (save/load state)
-- [ ] Implement hunt completion detection
+- [x] Create progress display UI
+- [x] Show completed vs. remaining challenges
+- [x] Display current score
+- [x] Add progress persistence (save/load state)
+- [x] Implement hunt completion detection
 
 **Estimated Time**: 2-3 days
 
